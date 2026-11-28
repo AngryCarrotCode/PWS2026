@@ -23,7 +23,7 @@ public partial class GameScene : Node2D
 	private int enemiesInWave;
 	public int baseHealth = 100;
 
-	public int cash = 100;
+	public int cash = 10000;
 
 	public static int cardCost = -150;
 	private bool waveActive = false;
@@ -110,40 +110,51 @@ public partial class GameScene : Node2D
 		}
 	}
 
-	public void verifyAndCard()
+	public bool verifyAndCard()
 	{
-		if (GodotObject.IsInstanceValid(hoveredTower))
+		if (!GodotObject.IsInstanceValid(hoveredTower) || !Cards.cards.ContainsKey(selectedCardKey))
 		{
-			var cardData = Cards.cards[selectedCardKey];
-			var cardType = cardData["card type"];
-			var sideEffect = cardData["side effect"];
-			switch (cardType)
-			{
-				case "BonusDamagePercent":
-					hoveredTower.damageBonusPercent += Convert.ToSingle(cardData["card bonus"]);
-					GD.Print(hoveredTower.damageBonusPercent);
-					break;
-				case "BonusDamage":
-					hoveredTower.damageBonus += Convert.ToSingle(cardData["card bonus"]);
-					break;
-				case "BonusRange":
-					hoveredTower.bonusRange += Convert.ToSingle(cardData["card bonus"]);
-					hoveredTower.CalculateRange();
-					break;
-				case "BonusFireRate":
-					hoveredTower.fireRateBonus += Convert.ToSingle(cardData["card bonus"]);
-					break;
-			}
-			switch (sideEffect)
-			{
-				case "none":
-					break;
-				case "DecreaseDamagePercent":
-					hoveredTower.damageBonusPercent -= Convert.ToSingle(cardData["side bonus"]);
-					GD.Print(hoveredTower.damageBonusPercent);
-					break;
-			}
+			return false;
 		}
+
+		var cardData = Cards.cards[selectedCardKey];
+		var cardType = cardData["card type"];
+		var sideEffect = cardData["side effect"];
+		switch (cardType)
+		{
+			case "BonusDamagePercent":
+				hoveredTower.damageBonusPercent += Convert.ToSingle(cardData["card bonus"]);
+				GD.Print(hoveredTower.damageBonusPercent);
+				break;
+			case "BonusDamage":
+				hoveredTower.damageBonus += Convert.ToSingle(cardData["card bonus"]);
+				break;
+			case "BonusRange":
+				hoveredTower.bonusRange += Convert.ToSingle(cardData["card bonus"]);
+				hoveredTower.CalculateRange();
+				break;
+			case "BonusFireRate":
+				hoveredTower.fireRateBonus += Convert.ToSingle(cardData["card bonus"]);
+				break;
+			default:
+				GD.PushError($"Unknown card type '{cardType}' for card '{selectedCardKey}'.");
+				return false;
+		}
+
+		switch (sideEffect)
+		{
+			case "none":
+				break;
+			case "DecreaseDamagePercent":
+				hoveredTower.damageBonusPercent -= Convert.ToSingle(cardData["side bonus"]);
+				GD.Print(hoveredTower.damageBonusPercent);
+				break;
+			default:
+				GD.PushError($"Unknown card side effect '{sideEffect}' for card '{selectedCardKey}'.");
+				return false;
+		}
+
+		return true;
 	}
 
 	private void updateTowerPreview()
@@ -174,21 +185,16 @@ public partial class GameScene : Node2D
 		var towerExclusion = mapNode.GetNode<TileMapLayer>("TowerExclusion");
 		var currentTile = towerExclusion.LocalToMap(towerExclusion.ToLocal(mousePos));
 		var tilePos = towerExclusion.ToGlobal(towerExclusion.MapToLocal(currentTile));
-		var aboveTurret = false;
+		hoveredTower = null;
 		foreach (Node child in mapNode.GetChildren())
 		{
 			if (child is Towers tower && towerExclusion.LocalToMap(towerExclusion.ToLocal(tower.GlobalPosition)) == currentTile)
 			{
 				hoveredTower = tower;
-				aboveTurret = true;
 				break;
 			}
-			else
-			{
-				hoveredTower = null;
-			}
 		}
-		GetNode<Ui>("UI").updateCardPreview(tilePos, aboveTurret ? "54ff3caa" : "ff3c3caa");
+		GetNode<Ui>("UI").updateCardPreview(tilePos, GodotObject.IsInstanceValid(hoveredTower) ? "54ff3caa" : "ff3c3caa");
 	}
 
 	public void startCardPreview()
@@ -226,8 +232,10 @@ public partial class GameScene : Node2D
 		}
 		if (inputEvent.IsActionPressed("ui_accept") && cardPreviewActive)
 		{
-			verifyAndCard();
-			cancelCardMode();
+			if (verifyAndCard())
+			{
+				cancelCardMode();
+			}
 		}
 	}
 	
