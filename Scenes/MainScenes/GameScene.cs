@@ -23,7 +23,7 @@ public partial class GameScene : Node2D
 	private int enemiesInWave;
 	public int baseHealth = 100;
 
-	public int cash = 10000;
+	public int cash = 100;
 
 	public static int cardCost = -150;
 	private bool waveActive = false;
